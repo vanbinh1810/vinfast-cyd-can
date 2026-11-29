@@ -1,0 +1,52 @@
+name: Build ESP32 CYD 2.8 Firmware
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-bin:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core and Arduino_GFX library
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "GFX Library for Arduino"
+
+      - name: Prepare sketch folder
+        run: |
+          mkdir -p sketch/vinfast_cyd2usb_can_monitor
+          if [ -f "vinfast_cyd2usb_can_monitor.ino" ]; then
+            cp vinfast_cyd2usb_can_monitor.ino sketch/vinfast_cyd2usb_can_monitor/
+          elif [ -f "vinfast_cyd2usb_can_monitor/vinfast_cyd2usb_can_monitor.ino" ]; then
+            cp vinfast_cyd2usb_can_monitor/vinfast_cyd2usb_can_monitor.ino sketch/vinfast_cyd2usb_can_monitor/
+          else
+            echo "Khong tim thay tep vinfast_cyd2usb_can_monitor.ino trong kho!"
+            exit 1
+          fi
+
+      - name: Compile firmware (.bin) for ESP32 Dev Module
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32 \
+            --output-dir ./build \
+            ./sketch/vinfast_cyd2usb_can_monitor
+          ls -lh ./build
+
+      - name: Upload compiled .bin artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vinfast-cyd2usb-firmware
+          path: ./build/*.bin
+          retention-days: 30
